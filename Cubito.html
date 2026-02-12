@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Cubo Game</title>
+
+<style>
+body{
+  margin:0;
+  overflow:hidden;
+  font-family:Arial;
+  background:black;
+}
+canvas{display:block}
+
+#menu{
+  position:absolute;
+  inset:0;
+  background:url("portada.png") center/cover no-repeat;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  z-index:10;
+}
+#menu h1{
+  color:white;
+  font-size:48px;
+}
+#menu button{
+  padding:15px 40px;
+  font-size:22px;
+  border:none;
+  border-radius:10px;
+  cursor:pointer;
+}
+</style>
+</head>
+
+<body>
+
+<div id="menu">
+  <h1>CUBO GAME</h1>
+  <button onclick="startGame()">JUGAR</button>
+</div>
+
+<canvas id="game"></canvas>
+<audio id="music" src="Beat de Esquina.mp3" loop></audio>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+canvas.width = innerWidth;
+canvas.height = innerHeight;
+
+let playing=false;
+let worldSpeed = 4;
+
+// JUGADOR (X FIJA)
+let player = {
+  x:150,
+  y:canvas.height-100,
+  w:40,
+  h:40,
+  vy:0,
+  floatTime:0,
+  color:"#4da6ff"
+};
+
+let hold=false;
+document.addEventListener("keydown",e=>{
+  if(e.key===" ") hold=true;
+  if(e.key==="r") reset();
+});
+document.addEventListener("keyup",e=>{
+  if(e.key===" ") hold=false;
+});
+
+// PINCHOS (nivel fijo)
+const spikes=[];
+for(let i=0;i<50;i++){
+  spikes.push({
+    x:canvas.width + i*180,
+    y:canvas.height-60,
+    passed:false
+  });
+}
+
+let passedSpikes=0;
+let win=false;
+
+function startGame(){
+  document.getElementById("menu").style.display="none";
+  document.getElementById("music").play();
+  playing=true;
+  loop();
+}
+
+function reset(){
+  player.y=canvas.height-100;
+  player.vy=0;
+  player.floatTime=0;
+  passedSpikes=0;
+  win=false;
+  spikes.forEach((s,i)=>{
+    s.x = canvas.width + i*180;
+    s.passed=false;
+  });
+}
+
+function update(){
+  if(win) return;
+
+  // FLOTAR
+  if(hold && player.floatTime<300){
+    player.vy = -5;   // subir MÁS rápido
+    player.floatTime++;
+    player.color="pink";
+  }else{
+    player.vy += 3;   // caer MÁS rápido
+    player.color="#4da6ff";
+  }
+
+  player.y += player.vy;
+
+  // SUELO
+  if(player.y > canvas.height-100){
+    player.y = canvas.height-100;
+    player.vy = 0;
+    player.floatTime = 0;
+  }
+
+  // MUNDO SE MUEVE
+  spikes.forEach(s=>{
+    s.x -= worldSpeed;
+
+    // CONTADOR
+    if(!s.passed && s.x + 40 < player.x){
+      s.passed=true;
+      passedSpikes++;
+      if(passedSpikes>=50) win=true;
+    }
+
+    // COLISIÓN
+    if(
+      player.x < s.x+40 &&
+      player.x+player.w > s.x &&
+      player.y+player.h > s.y-30
+    ){
+      reset(); // mueres
+    }
+  });
+}
+
+function drawPlayer(){
+  ctx.fillStyle=player.color;
+  ctx.fillRect(player.x,player.y,player.w,player.h);
+
+  // CARITA
+  ctx.fillStyle="white";
+  ctx.beginPath();
+  ctx.arc(player.x+12,player.y+15,4,0,Math.PI*2);
+  ctx.arc(player.x+28,player.y+15,4,0,Math.PI*2);
+  ctx.fill();
+  ctx.fillRect(player.x+14,player.y+26,12,3);
+}
+
+function drawSpikes(){
+  ctx.fillStyle="red";
+  spikes.forEach(s=>{
+    ctx.beginPath();
+    ctx.moveTo(s.x,s.y);
+    ctx.lineTo(s.x+20,s.y-30);
+    ctx.lineTo(s.x+40,s.y);
+    ctx.fill();
+  });
+}
+
+function drawUI(){
+  ctx.fillStyle="white";
+  ctx.font="20px Arial";
+  ctx.fillText(`${passedSpikes}/50`,20,30);
+  ctx.fillText("ESPACIO = flotar (5s)",20,55);
+  ctx.fillText("R = reiniciar",20,80);
+
+  if(win){
+    ctx.font="50px Arial";
+    ctx.fillText("¡NIVEL COMPLETADO!",canvas.width/2-260,canvas.height/2);
+  }
+}
+
+function loop(){
+  if(!playing) return;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  update();
+  drawSpikes();
+  drawPlayer();
+  drawUI();
+  requestAnimationFrame(loop);
+}
+</script>
+
+</body>
+</html>
